@@ -6,10 +6,6 @@ namespace CrawlerDbPersistence;
 
 public sealed class CrawlerDbContext : DbContext
 {
-    public CrawlerDbContext(DbContextOptions options, bool isDesignTime) : base(options)
-    {
-    }
-
     public CrawlerDbContext(DbContextOptions<CrawlerDbContext> options) : base(options)
     {
     }

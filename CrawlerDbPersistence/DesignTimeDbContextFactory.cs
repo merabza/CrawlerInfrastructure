@@ -15,11 +15,12 @@ namespace CrawlerDbPersistence;
 //3. რომელ პარამეტრში წერია ბაზასთან დასაკავშირებელი სტრიქონი
 //ბაზასთან დაკავშირების სტრიქონის გადმოწოდება არასწორია, რადგან მომიწევდა ამ სტრიქონის გამშვები პროექტის კოდში ჩაშენება.
 //რაც უსაფრთხოების თვალსაზრისით არასწორია
-public /*open*/ class DesignTimeDbContextFactory<T> : IDesignTimeDbContextFactory<T> where T : DbContext
+public abstract class DesignTimeDbContextFactory<T> : IDesignTimeDbContextFactory<T> where T : DbContext
 {
     private readonly string _assemblyName;
     private readonly string _connectionParamName;
     private readonly string? _parametersJsonFileName;
+    private readonly bool _useAppSettingsFromAssemblyFolder;
 
     protected DesignTimeDbContextFactory(string assemblyName, string connectionParamName,
         string? parametersJsonFileName = null)
@@ -32,19 +33,42 @@ public /*open*/ class DesignTimeDbContextFactory<T> : IDesignTimeDbContextFactor
         Console.WriteLine($"DesignTimeDbContextFactory parametersJsonFileName = {parametersJsonFileName}");
     }
 
+    //ეს კონსტრუქტორი გამოიყენება მაშინ, როცა პარამეტრები უნდა წამოვიდეს გამშვები პროექტის appsettings.json ფაილიდან.
+    //appsettings.json იძებნება იმ ფოლდერში, სადაც მემკვიდრე კლასის შემცველი ასემბლი დევს,
+    //ამიტომ შედეგი არ არის დამოკიდებული იმაზე, თუ რომელი ფოლდერიდან გაეშვება მიგრაციის ბრძანება
+    protected DesignTimeDbContextFactory(string assemblyName, string connectionParamName,
+        bool useAppSettingsFromAssemblyFolder) : this(assemblyName, connectionParamName)
+    {
+        _useAppSettingsFromAssemblyFolder = useAppSettingsFromAssemblyFolder;
+    }
+
+    //მემკვიდრე კლასი ქმნის კონტექსტის ობიექტს პირდაპირ, რეფლექსიის გარეშე
+    protected abstract T CreateDbContext(DbContextOptions<T> options);
+
     public T CreateDbContext(string[] args)
     {
         Console.WriteLine($"Pass 1... CurrentDirectory is {Directory.GetCurrentDirectory()}");
 
-        //თუ პარამეტრების json ფაილის სახელი პირდაპირ არ არის გადმოცემული, ვიყენებთ სტანდარტულ სახელს appsettings.json
-        IConfigurationRoot configuration = new ConfigurationBuilder().SetBasePath(Directory.GetCurrentDirectory())
-            .AddJsonFile(_parametersJsonFileName ?? "appsettings.json", false, true)
-            //.AddEncryptedJsonFile(Path.Combine(pathToContentRoot, "appsettingsEncoded.json"), optional: false, reloadOnChange: true, Key,
-            //  Path.Combine(pathToContentRoot, "appsetenkeys.json"))
+        //თუ მითითებულია ასემბლის ფოლდერიდან წაკითხვა, ვიყენებთ იმ ფოლდერს, სადაც მემკვიდრე კლასის ასემბლი დევს
+        string basePath = _useAppSettingsFromAssemblyFolder
+            ? Path.GetDirectoryName(GetType().Assembly.Location) ?? Directory.GetCurrentDirectory()
+            : Directory.GetCurrentDirectory();
 
-            //.AddUserSecrets<TSt>()
-            //.AddEnvironmentVariables()
-            .Build();
+        //თუ პარამეტრების json ფაილის სახელი პირდაპირ არ არის გადმოცემული, ვიყენებთ სტანდარტულ სახელს appsettings.json
+        IConfigurationBuilder configurationBuilder = new ConfigurationBuilder().SetBasePath(basePath)
+            .AddJsonFile(_parametersJsonFileName ?? "appsettings.json", false, true);
+        //.AddEncryptedJsonFile(Path.Combine(pathToContentRoot, "appsettingsEncoded.json"), optional: false, reloadOnChange: true, Key,
+        //  Path.Combine(pathToContentRoot, "appsetenkeys.json"))
+
+        //საიდუმლო პარამეტრები (მაგალითად ბაზასთან დასაკავშირებელი სტრიქონი) კოდში და appsettings.json-ში არ ინახება.
+        //ისინი მოდის User Secrets-იდან (dotnet user-secrets set), რომლის იდენტიფიკატორი (UserSecretsId) წერია
+        //მემკვიდრე კლასის შემცველ პროექტში. User Secrets გადაფარავს appsettings.json-ის მნიშვნელობებს
+        if (_useAppSettingsFromAssemblyFolder)
+        {
+            configurationBuilder.AddUserSecrets(GetType().Assembly, true);
+        }
+
+        IConfigurationRoot configuration = configurationBuilder.Build();
         //Console.WriteLine("Pass 2...");
         string? connectionString = configuration[_connectionParamName];
         //Console.WriteLine("Pass 3...");
@@ -53,10 +77,6 @@ public /*open*/ class DesignTimeDbContextFactory<T> : IDesignTimeDbContextFactor
         //Console.WriteLine("Pass 4...");
         builder.UseSqlServer(connectionString, b => b.MigrationsAssembly(_assemblyName));
         //Console.WriteLine("Pass 5...");
-        object dbContext = Activator.CreateInstance(typeof(T), builder.Options, true) ??
-                           throw new Exception("dbContext does not created");
-
-        //Console.WriteLine("Pass 6...");
-        return (T)dbContext;
+        return CreateDbContext(builder.Options);
     }
 }
