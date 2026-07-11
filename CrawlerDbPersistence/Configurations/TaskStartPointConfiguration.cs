@@ -1,4 +1,4 @@
-using CrawlerDbModels;
+using CrawlerDomain.DbModels;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 

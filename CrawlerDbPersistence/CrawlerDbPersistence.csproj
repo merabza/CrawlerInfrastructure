@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\CrawlerDomain\CrawlerDbModels\CrawlerDbModels.csproj" />
+    <ProjectReference Include="..\..\CrawlerDomain\CrawlerDomain.DbModels\CrawlerDomain.DbModels.csproj" />
   </ItemGroup>
 
 </Project>
