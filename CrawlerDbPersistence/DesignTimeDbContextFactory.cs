@@ -42,9 +42,6 @@ public abstract class DesignTimeDbContextFactory<T> : IDesignTimeDbContextFactor
         _useAppSettingsFromAssemblyFolder = useAppSettingsFromAssemblyFolder;
     }
 
-    //მემკვიდრე კლასი ქმნის კონტექსტის ობიექტს პირდაპირ, რეფლექსიის გარეშე
-    protected abstract T CreateDbContext(DbContextOptions<T> options);
-
     public T CreateDbContext(string[] args)
     {
         Console.WriteLine($"Pass 1... CurrentDirectory is {Directory.GetCurrentDirectory()}");
@@ -79,4 +76,7 @@ public abstract class DesignTimeDbContextFactory<T> : IDesignTimeDbContextFactor
         //Console.WriteLine("Pass 5...");
         return CreateDbContext(builder.Options);
     }
+
+    //მემკვიდრე კლასი ქმნის კონტექსტის ობიექტს პირდაპირ, რეფლექსიის გარეშე
+    protected abstract T CreateDbContext(DbContextOptions<T> options);
 }
